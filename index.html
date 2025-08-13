@@ -1,210 +1,54 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>가계부</title>
-  <style>
-    :root { font-family: Pretendard, system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background:#f7f7f7; color:#222; }
-
-    /* 위쪽 요약/입력 바 */
-    .container {
-      display:flex; gap:16px; flex-wrap:wrap; align-items:center;
-      padding:16px 20px; background:#fff; border-bottom:1px solid #eee;
-    }
-    .item { display:flex; align-items:center; gap:8px; }
-    .item input {
-      padding:8px 10px; border:1px solid #ddd; border-radius:8px; width:180px;
-      background:#fff;
-    }
-    .item button {
-      padding:8px 12px; border:1px solid #ddd; border-radius:8px; background:#fafafa; cursor:pointer;
-    }
-
-    .datecontainer { max-width:900px; margin:24px auto; padding:0 16px; }
-    .header { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:10px; }
-    #btn, .nav-btn {
-      border:1px solid #ddd; background:#fff; border-radius:8px; padding:6px 10px; cursor:pointer;
-    }
-    .date-now { margin:0; }
-
-    .calendar { background:#fff; border:1px solid #eee; border-radius:12px; padding:16px; }
-    .grid { display:grid; grid-template-columns: repeat(7, 1fr); gap:6px; }
-    .date-title > div {
-      text-align:center; font-weight:600; padding:8px 0; background:#fafafa; border-radius:8px; border:1px solid #f0f0f0;
-    }
-
-    .date-board .cell {
-      border:1px solid #eee; border-radius:10px; padding:8px; min-height:88px; display:flex; flex-direction:column; gap:6px;
-    }
-    .day-num { font-weight:600; }
-    .date-board .cell input[type="number"] {
-      width:100%; padding:8px; border:1px solid #ddd; border-radius:8px;
-      background:#fff;
-    }
-    .noColor { visibility:hidden; } /* 앞/뒤 빈칸은 보이지 않게 */
-    .summary-inline { color:#666; font-size:14px; }
-  </style>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>가계부</title>
+ <link rel ="stylesheet" href = "style.css">
 </head>
 <body>
-  <h1 style="text-align:center; padding:14px 0; margin:0;">가계부</h1>
-
-  <!-- 요약/입력 바: 달력 위 -->
-  <div class="container">
+	<h1>가계부</h1>
+	<div class="container">
+	<div class="item">예산:()</div>
+	
     <div class="item">
-      예산: (<span id="budgetDisplay">0</span>원)
-      <input type="number" id="budgetInput" placeholder="예: 500000" />
-      <button id="budgetBtn">확인</button>
+    이번달의 다짐: (<span id="goalText">티끌모아 태산</span>)
+    <input type="text" id="goalInput" placeholder="이번달의 다짐을 입력하세요">
+    <button onclick="setGoal()">확인</button>
     </div>
 
-    <div class="item">
-      이번달의 다짐: (<span id="goalText">티끌모아 태산</span>)
-      <input type="text" id="goalInput" placeholder="이번달의 다짐" />
+	<div class="item">지출:()</div>
+</div>
+<div class = "datecontainer">
+    <div class = "header">
+        <button class="date-last" id="btn">&lt;</button>
+        <h2 class='date-now'></h2>
+        <button class="date-next" id="btn">&gt;</button>
     </div>
-
-    <div class="item">
-      지출: (<span id="totalSpend">0</span>원)
-      <span class="summary-inline" id="remainText"></span>
+    <div class="main">
+        <div class="calendar">
+            <div class="grid date-title">
+                <div>일</div>
+                <div>월</div>
+                <div>화</div>
+                <div>수</div>
+                <div>목</div>
+                <div>금</div>
+                <div>토</div>
+            </div>
+            <div class="grid date-board"></div>
+        </div>
+    
     </div>
-  </div>
+</div>
+<script>
+function setGoal() {
+    const input = document.getElementById('goalInput').value;
+    document.getElementById('goalText').textContent = input || '티끌모아 태산';
+}
+</script>
 
-  <div class="datecontainer">
-    <div class="header">
-      <button class="date-last nav-btn" id="btn">&lt;</button>
-      <h2 class="date-now"></h2>
-      <button class="date-next nav-btn" id="btn">&gt;</button>
-    </div>
-
-    <div class="calendar">
-      <div class="grid date-title">
-        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
-      </div>
-      <div class="grid date-board"></div>
-    </div>
-  </div>
-
-  <script>
-    // ======= 상태 =======
-    const state = {
-      budget: 0,
-      goal: '티끌모아 태산',
-      expenses: {}, // {'YYYY-MM-DD': number}
-      current: new Date()
-    };
-
-    // ======= 유틸 =======
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
-
-    // ======= 상단 입력 처리 =======
-    const budgetDisplay = document.getElementById('budgetDisplay');
-    const totalSpendEl = document.getElementById('totalSpend');
-    const remainText = document.getElementById('remainText');
-
-    document.getElementById('budgetBtn').addEventListener('click', () => {
-      const v = Number(document.getElementById('budgetInput').value) || 0;
-      state.budget = v;
-      budgetDisplay.textContent = fmt(v);
-      updateTotalsForCurrentMonth(); // 잔액 문구 업데이트
-    });
-
-    const goalInput = document.getElementById('goalInput');
-    const goalText = document.getElementById('goalText');
-    goalInput.addEventListener('input', () => {
-      state.goal = goalInput.value || '티끌모아 태산';
-      goalText.textContent = state.goal;
-    });
-
-    // ======= 합계/잔액 업데이트 (보이는 달 기준) =======
-    function updateTotalsForCurrentMonth() {
-      const y = state.current.getFullYear();
-      const m = state.current.getMonth() + 1; // 1~12
-
-      let total = 0;
-      for (const [key, val] of Object.entries(state.expenses)) {
-        const [yy, mm] = key.split('-').map(Number);
-        if (yy === y && mm === m) total += Number(val || 0);
-      }
-      totalSpendEl.textContent = fmt(total);
-
-      if (state.budget > 0) {
-        const remain = state.budget - total;
-        remainText.textContent = `· 잔액 ${fmt(remain)}원`;
-      } else {
-        remainText.textContent = '';
-      }
-    }
-
-    // ======= 달력 렌더링 =======
-    function renderCal(dateObj) {
-      // 현재 보이는 달을 '해당 달의 1일'로 고정하여 계산
-      const viewYear = dateObj.getFullYear();
-      const viewMonthIdx = dateObj.getMonth(); // 0~11
-      const monthFirst = new Date(viewYear, viewMonthIdx, 1);
-
-      document.querySelector('.date-now').textContent = `${viewYear}년 ${viewMonthIdx + 1}월`;
-
-      const firstDay = monthFirst.getDay(); // 0(일)~6(토), 1일의 요일
-      const lastDay = new Date(viewYear, viewMonthIdx + 1, 0).getDate(); // 이번 달 마지막 날짜 수
-
-      let html = '';
-
-      // 앞쪽 빈칸
-      for (let i = 0; i < firstDay; i++) html += `<div class="noColor"></div>`;
-
-      // 날짜 칸 (각 칸에 number 입력 가능)
-      for (let d = 1; d <= lastDay; d++) {
-        const key = `${viewYear}-${pad2(viewMonthIdx + 1)}-${pad2(d)}`;
-        const val = state.expenses[key] ?? '';
-        html += `
-          <div class="cell" data-date="${key}">
-            <div class="day-num">${d}</div>
-            <input type="number" min="0" placeholder="지출 입력" value="${val}"/>
-          </div>
-        `;
-      }
-
-      // 뒷쪽 빈칸(6줄 정렬용)
-      const used = firstDay + lastDay;
-      const next = Math.ceil(used / 7) * 7;
-      for (let i = used; i < next; i++) html += `<div class="noColor"></div>`;
-
-      const board = document.querySelector('.date-board');
-      board.innerHTML = html;
-
-      // 입력 이벤트: 금액 변경 시 상태 반영 + 합계 업데이트
-      board.querySelectorAll('input[type="number"]').forEach(inp => {
-        inp.addEventListener('input', (e) => {
-          const cell = e.target.closest('.cell');
-          const dateKey = cell.dataset.date;
-          const val = e.target.value;
-
-          if (val === '') {
-            delete state.expenses[dateKey];
-          } else {
-            const n = Number(val);
-            state.expenses[dateKey] = isNaN(n) ? 0 : n;
-          }
-          updateTotalsForCurrentMonth();
-        });
-      });
-
-      updateTotalsForCurrentMonth();
-    }
-
-    // ======= 초기 렌더 & 네비게이션 =======
-    function goMonth(offset) {
-      state.current = new Date(state.current.getFullYear(), state.current.getMonth() + offset, 1);
-      renderCal(state.current);
-    }
-
-    document.querySelector('.date-last').addEventListener('click', () => goMonth(-1));
-    document.querySelector('.date-next').addEventListener('click', () => goMonth(1));
-
-    // 초기 표시
-    state.current = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    renderCal(state.current);
-  </script>
+<script src="index.js"></script>
 </body>
 </html>
+
